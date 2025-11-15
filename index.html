@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MK-PROG CHAT</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+* { box-sizing:border-box; margin:0; padding:0; font-family:'Inter', 'Roboto Mono', sans-serif; }
+
+html, body { height:100%; width:100%; }
+body {
+  background: linear-gradient(135deg, #f6d365, #fda085);
+  display:flex; justify-content:center; align-items:center; padding:5px;
+}
+
+/* Chat container */
+#chat {
+  width:100%; max-width:900px; height:100%; max-height:95vh;
+  background:#ffffffee; padding:20px; border-radius:25px;
+  box-shadow:0 15px 40px rgba(0,0,0,0.35); display:flex; flex-direction:column;
+  backdrop-filter: blur(10px);
+}
+
+/* Header / titre */
+#chat h2 {
+  text-align:center; margin-bottom:15px;
+  font-size:32px; font-weight:900; letter-spacing:2px;
+  background: linear-gradient(90deg, #7b1fa2, #9c27b0);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  text-shadow:1px 1px 2px rgba(0,0,0,0.1);
+}
+
+/* Top bar */
+#top-bar {
+  display:flex; gap:10px; margin-bottom:12px; align-items:center; justify-content:flex-start;
+}
+#top-bar input {
+  padding:10px 14px; border:1px solid #7b1fa2; border-radius:12px; font-size:14px; width:auto;
+  transition:0.3s;
+}
+#top-bar input:focus { border-color:#9c27b0; outline:none; box-shadow:0 0 8px rgba(156,39,176,0.3); }
+
+#join-chat {
+  padding:10px 16px; font-size:14px; font-weight:600; border-radius:12px;
+  background:#7b1fa2; color:#fff; cursor:pointer; border:none; transition:0.3s;
+}
+#join-chat:hover { background:#9c27b0; transform:scale(1.05); }
+
+/* Messages area */
+#messages {
+  flex:1; overflow-y:auto; border-radius:20px; padding:15px; margin-bottom:12px;
+  background:#f8f8f8; border:2px solid #7b1fa2; display:flex; flex-direction:column;
+  gap:8px;
+}
+
+.message {
+  position:relative; padding:12px 18px; max-width:75%; font-size:15px;
+  border-radius:20px; word-wrap:break-word; animation:fadeIn 0.3s;
+  transition:0.2s;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+}
+
+.message:hover { transform:translateY(-2px); box-shadow:0 6px 12px rgba(0,0,0,0.08); }
+
+.message.self {
+  align-self:flex-end;
+  background: linear-gradient(135deg, #7b1fa2, #9c27b0);
+  color:#fff; border-top-right-radius:5px; border-top-left-radius:20px;
+}
+
+.message.other {
+  align-self:flex-start;
+  background:#e0e0e0; color:#333; border-top-left-radius:5px; border-top-right-radius:20px;
+}
+
+.message.system {
+  background:#ffd54f; color:#3e2723; font-style:italic; text-align:center; margin:5px auto;
+  font-weight:600; border-radius:15px;
+}
+
+/* Input area */
+#input-container {
+  display:flex; gap:10px; margin-top:10px; align-items:center;
+}
+#input {
+  flex:1; padding:12px; border-radius:15px; border:2px solid #7b1fa2; font-size:15px;
+  transition:0.3s;
+}
+#input:focus { border-color:#9c27b0; outline:none; box-shadow:0 0 10px rgba(156,39,176,0.2); }
+
+button {
+  padding:10px 16px; border:none; background:#7b1fa2; color:#fff;
+  font-weight:bold; border-radius:15px; cursor:pointer; transition:0.3s; font-size:15px;
+}
+button:hover { background:#9c27b0; transform:scale(1.05); }
+
+.file-btn {
+  display:flex; align-items:center; justify-content:center; width:40px; height:40px;
+  background:#7b1fa2; color:#fff; font-weight:bold; border-radius:50%; cursor:pointer; font-size:22px; transition:0.3s;
+}
+.file-btn:hover { background:#9c27b0; }
+
+@keyframes fadeIn { from{opacity:0; transform:translateY(-5px);} to{opacity:1; transform:translateY(0);} }
+
+@media (max-width: 768px) {
+  #chat { padding:15px; }
+  #top-bar input, #join-chat { font-size:12px; padding:5px 8px; }
+  #input, button { font-size:13px; padding:8px 10px; }
+}
+</style>
+</head>
+<body>
+<div id="chat">
+  <h2>MK-PROG CHAT</h2>
+
+  <div id="top-bar">
+    <input id="nom" placeholder="Ton nom" />
+    <button id="join-chat">Rejoindre la discussion</button>
+  </div>
+
+  <div id="messages"></div>
+
+  <div id="input-container">
+    <label class="file-btn">
+      <input type="file" id="fileInput" style="display:none;">
+      +
+    </label>
+    <input id="input" placeholder="Écris un message..." />
+    <button id="send">Envoyer</button>
+  </div>
+
+  <p style="text-align:center; font-size:12px; margin-top:5px; color:#555;">Design par Keril Kousso</p>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io();
+let joined = false;
+const nomInput = document.getElementById("nom");
+const joinBtn = document.getElementById("join-chat");
+const messages = document.getElementById("messages");
+const input = document.getElementById("input");
+const sendBtn = document.getElementById("send");
+const fileInput = document.getElementById("fileInput");
+
+const userColors = {};
+const colorPalette = ["#f06292","#4fc3f7","#81c784","#ffb74d","#ba68c8","#4db6ac","#ff8a65","#a1887f"];
+function getRandomColor() { return colorPalette[Math.floor(Math.random() * colorPalette.length)]; }
+
+let pseudo = "Anonyme";
+
+// Rejoindre discussion
+joinBtn.onclick = () => {
+  pseudo = nomInput.value.trim() || "Anonyme";
+  joined = true;
+  appendSystem(`${pseudo} a rejoint la discussion`);
+  joinBtn.disabled = true;
+  nomInput.disabled = true;
+  socket.emit("join", "general", pseudo);
+};
+
+// Envoyer message
+sendBtn.onclick = () => {
+  if(!joined) { alert("Rejoins d'abord la discussion !"); return; }
+  const texte = input.value.trim();
+  if(texte){
+    socket.emit("message",{ canal: "general", pseudo, texte });
+    input.value = "";
+  }
+};
+
+// Envoyer message avec Enter
+input.addEventListener("keydown", (e) => {
+  if(e.key === "Enter") sendBtn.click();
+});
+
+// Envoyer fichier
+fileInput.onchange = () => {
+  if(!joined) { alert("Rejoins d'abord la discussion !"); fileInput.value=""; return; }
+  const file = fileInput.files[0];
+  if(!file) return;
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("pseudo", pseudo);
+  formData.append("canal", "general");
+  fetch("/upload", { method:"POST", body: formData })
+    .then(res => res.json())
+    .then(res => { if(res.success) fileInput.value=""; });
+};
+
+// Recevoir messages
+socket.on("message", data => {
+  if(data.canal !== "general") return;
+  if(data.pseudo === pseudo) appendSelf(data.texte);
+  else if(data.pseudo === "Système") appendSystem(data.texte);
+  else appendOther(data.pseudo, data.texte);
+});
+
+// Recevoir fichiers
+socket.on("file", data => {
+  if(data.canal !== "general") return;
+  const p = document.createElement("p");
+  if(data.pseudo === pseudo) p.className = "message self";
+  else p.className = "message other";
+
+  if(!userColors[data.pseudo]) userColors[data.pseudo] = getRandomColor();
+  p.style.backgroundColor = data.pseudo===pseudo ? "#7b1fa2" : userColors[data.pseudo];
+  p.style.color = "#fff";
+  p.innerHTML = `<b>${data.pseudo}</b> a partagé : <a href="${data.fileUrl}" target="_blank" style="color:#fff; text-decoration:underline;">${data.fileName}</a>`;
+  messages.appendChild(p);
+  messages.scrollTop = messages.scrollHeight;
+});
+
+// Helpers
+function appendSystem(text){
+  const p = document.createElement("p");
+  p.className = "message system";
+  p.textContent = text;
+  messages.appendChild(p);
+  messages.scrollTop = messages.scrollHeight;
+}
+function appendSelf(texte){
+  const p = document.createElement("p");
+  p.className = "message self";
+  p.textContent = texte;
+  messages.appendChild(p);
+  messages.scrollTop = messages.scrollHeight;
+}
+function appendOther(nom, texte){
+  const p = document.createElement("p");
+  p.className = "message other";
+  if(!userColors[nom]) userColors[nom] = getRandomColor();
+  p.style.backgroundColor = userColors[nom];
+  p.style.color = "#fff";
+  p.innerHTML = `<b>${nom}</b>: ${texte}`;
+  messages.appendChild(p);
+  messages.scrollTop = messages.scrollHeight;
+}
+</script>
+</body>
+</html>
